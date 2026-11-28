@@ -26,6 +26,7 @@ let chartRange = "1mo";
 let chartType = "line";
 let chartData = null;
 let showSma = false;
+let showLevels = true;
 
 const priceChart = document.getElementById("priceChart");
 const chartStatus = document.getElementById("chartStatus");
@@ -33,8 +34,20 @@ const rangeButtons = document.querySelectorAll(".range-button");
 const typeButtons = document.querySelectorAll(".chart-type-button");
 const chartFootnote = document.getElementById("chartFootnote");
 const smaToggle = document.getElementById("smaToggle");
+const levelsToggle = document.getElementById("levelsToggle");
+const supportLevel = document.getElementById("supportLevel");
+const resistanceLevel = document.getElementById("resistanceLevel");
+
+function clearLevels() {
+  supportLevel.textContent = "---";
+  resistanceLevel.textContent = "---";
+}
 
 function renderChart(prices, symbol, currency, movingAverage = []) {
+  const levels = calculateLevels(prices);
+  supportLevel.textContent = formatMoney(levels.support, currency);
+  resistanceLevel.textContent = formatMoney(levels.resistance, currency);
+  const visibleLevels = showLevels ? Object.values(levels).filter(Number.isFinite) : [];
   const candles = chartType === "candles";
   const points = candles ? prices.filter(p => [p.open, p.high, p.low, p.close].every(Number.isFinite) &&
     p.low >= 0 && p.high >= Math.max(p.open, p.close) && p.low <= Math.min(p.open, p.close)) : prices;
@@ -54,7 +67,7 @@ function renderChart(prices, symbol, currency, movingAverage = []) {
   const smaValues = points.map(point => averagesByDate.get(point.date) ?? null);
   const visibleAverages = showSma ? smaValues.filter(Number.isFinite) : [];
   const values = (candles ? points.flatMap(p => [p.low, p.high]) : points.map(p => p.close))
-    .concat(visibleAverages);
+    .concat(visibleAverages, visibleLevels);
   const low = Math.min(...values), high = Math.max(...values);
   const span = Math.max(high - low, high * 0.01, 0.01);
   const min = Math.max(0, low - span * 0.12), max = high + span * 0.12;
@@ -124,6 +137,19 @@ function renderChart(prices, symbol, currency, movingAverage = []) {
     });
     drawSegment();
   }
+  if (showLevels) {
+    for (const [name, value, color] of [
+      ["Support", levels.support, "#4ade80"],
+      ["Resistance", levels.resistance, "#f87171"]
+    ]) {
+      if (!Number.isFinite(value)) continue;
+      const yy = y(value);
+      element("line", { x1: padX, x2: width-padX, y1: yy, y2: yy,
+        stroke: color, "stroke-width": 2, "stroke-dasharray": "7 5" });
+      element("text", { x: width-padX-4, y: yy-5, "text-anchor": "end",
+        fill: color, "font-size": 12 }, name + " " + value.toFixed(2));
+    }
+  }
   [...new Set([0, Math.floor((points.length-1)/2), points.length-1])].forEach(i => {
     element("text", { x: x(i), y: height-7, "text-anchor": "middle", fill: "#cbd5e1", "font-size": 13 }, points[i].date);
   });
@@ -138,6 +164,7 @@ function renderChart(prices, symbol, currency, movingAverage = []) {
       ? " Gold line = five-trading-session simple moving average (SMA)."
       : " Five trading sessions of history are needed before an SMA can be displayed.")
     : baseFootnote;
+  if (showLevels) chartFootnote.textContent += " Dashed green/red lines = estimated support/resistance; unavailable swings are omitted.";
 }
 
 async function loadChart(symbol) {
@@ -146,6 +173,7 @@ async function loadChart(symbol) {
   chartSymbol = symbol;
   chartController = new AbortController();
   chartData = null;
+  clearLevels();
   priceChart.replaceChildren();
   chartStatus.textContent = "Loading " + chartRange + " price history for " + symbol + "...";
   try {
@@ -178,6 +206,14 @@ smaToggle.addEventListener("click", () => {
   smaToggle.classList.toggle("active", showSma);
   smaToggle.setAttribute("aria-pressed", String(showSma));
   smaToggle.textContent = showSma ? "Hide 5-day average" : "Show 5-day average";
+  if (chartData) renderChart(chartData.prices, chartData.symbol, chartData.currency, chartData.movingAverage);
+});
+
+levelsToggle.addEventListener("click", () => {
+  showLevels = !showLevels;
+  levelsToggle.classList.toggle("active", showLevels);
+  levelsToggle.setAttribute("aria-pressed", String(showLevels));
+  levelsToggle.textContent = showLevels ? "Hide support/resistance" : "Show support/resistance";
   if (chartData) renderChart(chartData.prices, chartData.symbol, chartData.currency, chartData.movingAverage);
 });
 
@@ -307,6 +343,7 @@ searchForm.addEventListener("submit", async (event) => {
   ++chartRequestId;
   chartSymbol = "";
   chartData = null;
+  clearLevels();
   priceChart.replaceChildren();
   chartStatus.textContent = "Waiting for a successful stock lookup.";
   const controller = new AbortController();

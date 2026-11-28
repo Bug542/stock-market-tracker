@@ -25,7 +25,7 @@ The first four observations have a null average because five trading sessions
 are required. Toggle the overlay with **Show 5-day average**; the same control
 works for line and candlestick views.
 
-Support/resistance and news are planned but not implemented yet.
+Support/resistance is estimated from confirmed two-session swing highs and lows, using closing prices when highs or lows are missing. The nearest qualifying swing below or above the latest historical close is displayed. Missing levels are not invented. News remains planned.
 
 ## Quote source
 
@@ -75,3 +75,10 @@ without requiring Internet access or a market-data account.
 Start the app with `npm start`, search for AAPL or GME, and select
 **Show 5-day average** to view the new chart indicator. Run `npm test`
 to verify the project on your machine.
+
+## Week 11 progress
+
+- Calculate support and resistance from the selected historical range.
+- Show estimated levels in the summary and as dashed green/red chart overlays.
+- Toggle overlays independently of the SMA in both chart views.
+- Test swing detection, missing levels, and short histories using `node --test test/levels.test.js`.

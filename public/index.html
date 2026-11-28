@@ -98,6 +98,7 @@
       <div class="chart-controls" aria-label="Chart indicators">
         <button type="button" id="smaToggle" class="indicator-button" aria-pressed="false">Show 5-day average</button>
         <span class="chart-legend"><span class="legend-swatch"></span>5-day SMA</span>
+        <button type="button" id="levelsToggle" class="indicator-button active" aria-pressed="true">Hide support/resistance</button>
       </div>
       <p id="chartStatus" role="status">Search for a stock to display historical prices.</p>
       <div id="priceChart" class="price-chart" role="img" aria-label="No stock chart loaded yet"></div>
@@ -109,6 +110,7 @@
     <section class="levels-section">
 
       <h2>Support & Resistance</h2>
+      <p>Estimated from confirmed swings in the selected history; levels may be unavailable.</p>
 
       <div class="levels">
 
@@ -145,6 +147,7 @@
   </footer>
 
 
+  <script src="levels.js"></script>
   <script src="script.js"></script>
 
 </body>
