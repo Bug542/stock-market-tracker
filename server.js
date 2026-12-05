@@ -2,9 +2,10 @@ const express = require("express");
 const path = require("path");
 const { setGlobalProxyFromEnv } = require("node:http");
 const { fetchQuote, fetchHistory, QuoteError } = require("./quote");
+const { fetchNews } = require("./news");
 const { calculateSimpleMovingAverage } = require("./moving-average");
 
-function createApp({ getQuote = fetchQuote, getHistory = fetchHistory } = {}) {
+function createApp({ getQuote = fetchQuote, getHistory = fetchHistory, getNews = fetchNews } = {}) {
   const app = express();
 
   app.get("/api/quote", async (req, res) => {
@@ -42,6 +43,21 @@ function createApp({ getQuote = fetchQuote, getHistory = fetchHistory } = {}) {
       const status = error instanceof QuoteError ? error.status : 502;
       const message = error instanceof QuoteError ? error.message : "Unable to load historical prices.";
       res.status(status).json({ error: message });
+    }
+  });
+
+  app.get("/api/news", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const symbol = typeof req.query.symbol === "string" ? req.query.symbol.trim().toUpperCase() : "";
+    if (!/^[A-Z0-9^][A-Z0-9.^=-]{0,19}$/.test(symbol)) {
+      return res.status(400).json({ error: "Enter a valid ticker symbol." });
+    }
+    try {
+      res.json(await getNews(symbol));
+    } catch (error) {
+      res.status(error instanceof QuoteError ? error.status : 502).json({
+        error: error instanceof QuoteError ? error.message : "Unable to load market news."
+      });
     }
   });
 
