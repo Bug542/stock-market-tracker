@@ -318,6 +318,72 @@ function displayQuote(quote) {
   stockMetadata.hidden = false;
 }
 
+
+const newsContainer = document.getElementById("newsContainer");
+let newsController;
+let newsRequestId = 0;
+
+function resetNews(message) {
+  if (newsController) newsController.abort();
+  ++newsRequestId;
+  newsContainer.textContent = message;
+  newsContainer.setAttribute("aria-busy", "false");
+}
+
+async function loadNews(symbol) {
+  resetNews("Loading news for " + symbol + "…");
+  const id = newsRequestId;
+  newsController = new AbortController();
+  newsContainer.setAttribute("aria-busy", "true");
+  try {
+    const response = await fetch("/api/news?symbol=" + encodeURIComponent(symbol), {
+      signal: newsController.signal, headers: { Accept: "application/json" }
+    });
+    const result = await response.json();
+    if (id !== newsRequestId) return;
+    if (!response.ok) throw new Error(result.error || "Unable to load news.");
+    newsContainer.replaceChildren();
+    const heading = document.createElement("p");
+    heading.textContent = symbol + " headlines • Source: " + result.source;
+    newsContainer.append(heading);
+    const list = document.createElement("ul");
+    list.className = "news-list";
+    for (const article of result.articles) {
+      let url;
+      try { url = new URL(article.url); } catch { continue; }
+      if (url.protocol !== "https:") continue;
+      const item = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = url.href;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = article.title;
+      const meta = document.createElement("p");
+      const date = article.publishedAt ? new Date(article.publishedAt) : null;
+      meta.textContent = article.publisher + (date && Number.isFinite(date.getTime())
+        ? " • " + date.toLocaleDateString() : " • Date unavailable");
+      item.append(link, meta);
+      list.append(item);
+    }
+    if (!list.children.length) {
+      const empty = document.createElement("p");
+      empty.textContent = "No recent headlines found for " + symbol + ".";
+      newsContainer.append(empty);
+    } else newsContainer.append(list);
+  } catch (error) {
+    if (id === newsRequestId && error.name !== "AbortError") {
+      newsContainer.textContent = error.message || "Unable to load market news.";
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.textContent = "Retry news";
+      retry.addEventListener("click", () => loadNews(symbol));
+      newsContainer.append(" ", retry);
+    }
+  } finally {
+    if (id === newsRequestId) newsContainer.setAttribute("aria-busy", "false");
+  }
+}
+
 stockInput.addEventListener("input", clearError);
 
 searchForm.addEventListener("submit", async (event) => {
@@ -339,6 +405,7 @@ searchForm.addEventListener("submit", async (event) => {
   }
 
   clearQuote();
+  resetNews("Waiting for a successful stock lookup.");
   if (chartController) chartController.abort();
   ++chartRequestId;
   chartSymbol = "";
@@ -373,6 +440,7 @@ searchForm.addEventListener("submit", async (event) => {
     }
     displayQuote(quote);
     loadChart(quote.symbol);
+    loadNews(quote.symbol);
     searchStatus.textContent = `Quote loaded for ${quote.symbol}.`;
   } catch (error) {
     if (currentRequestId !== requestId) return;
