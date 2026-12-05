@@ -256,3 +256,9 @@ footer {
   height: 0;
   border-top: 3px solid #fbbf24;
 }
+
+.news-list { list-style: none; padding: 0; margin: 1rem 0; }
+.news-list li { padding: 1rem 0; border-bottom: 1px solid #64748b; }
+.news-list a { color: #38bdf8; font-weight: 600; overflow-wrap: anywhere; }
+.news-list a:hover, .news-list a:focus-visible { text-decoration: underline; }
+.news-list p { font-size: .85rem; margin: .4rem 0 0; }
