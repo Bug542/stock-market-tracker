@@ -1,9 +1,10 @@
 const express = require("express");
 const path = require("path");
 const { setGlobalProxyFromEnv } = require("node:http");
-const { fetchQuote, fetchHistory, QuoteError, historyRanges } = require("./quote");
+const { fetchQuote, fetchHistory, QuoteError, historyRanges, validHistorySelection } = require("./quote");
 const { fetchNews } = require("./news");
 const { calculateSimpleMovingAverage } = require("./moving-average");
+const { calculateIndicators } = require("./indicators");
 
 function createApp({ getQuote = fetchQuote, getHistory = fetchHistory, getNews = fetchNews } = {}) {
   const app = express();
@@ -32,13 +33,15 @@ function createApp({ getQuote = fetchQuote, getHistory = fetchHistory, getNews =
     if (!/^[A-Z0-9^][A-Z0-9.^=-]{0,19}$/.test(symbol)) {
       return res.status(400).json({ error: "Enter a valid ticker symbol." });
     }
-    if (!Object.hasOwn(historyRanges, range)) {
-      return res.status(400).json({ error: "Choose a valid chart range." });
+    const interval = req.query.interval === undefined ? historyRanges[range] : req.query.interval;
+    if (!validHistorySelection(range, interval)) {
+      return res.status(400).json({ error: "Choose a supported chart range and candle interval." });
     }
 
     try {
-      const history = await getHistory(symbol, { range });
-      res.json({ ...history, movingAverage: calculateSimpleMovingAverage(history.prices, 5) });
+      const history = await getHistory(symbol, { range, interval });
+      res.json({ ...history, interval, movingAverage: calculateSimpleMovingAverage(history.prices, 5),
+        indicators: calculateIndicators(history.prices, { interval, timeZone: history.timeZone }) });
     } catch (error) {
       const status = error instanceof QuoteError ? error.status : 502;
       const message = error instanceof QuoteError ? error.message : "Unable to load historical prices.";
