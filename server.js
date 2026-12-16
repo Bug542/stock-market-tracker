@@ -1,7 +1,7 @@
 const express = require("express");
 const path = require("path");
 const { setGlobalProxyFromEnv } = require("node:http");
-const { fetchQuote, fetchHistory, QuoteError } = require("./quote");
+const { fetchQuote, fetchHistory, QuoteError, historyRanges } = require("./quote");
 const { fetchNews } = require("./news");
 const { calculateSimpleMovingAverage } = require("./moving-average");
 
@@ -32,7 +32,7 @@ function createApp({ getQuote = fetchQuote, getHistory = fetchHistory, getNews =
     if (!/^[A-Z0-9^][A-Z0-9.^=-]{0,19}$/.test(symbol)) {
       return res.status(400).json({ error: "Enter a valid ticker symbol." });
     }
-    if (!["1mo", "3mo"].includes(range)) {
+    if (!Object.hasOwn(historyRanges, range)) {
       return res.status(400).json({ error: "Choose a valid chart range." });
     }
 
