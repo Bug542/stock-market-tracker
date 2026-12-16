@@ -23,6 +23,16 @@ let chartController = null;
 let chartRequestId = 0;
 let chartSymbol = "";
 let chartRange = "1mo";
+const intervalSelect = document.getElementById("chartInterval");
+const readout = document.getElementById("chartReadout");
+const tech = new Set();
+const intervalOptions = {"1d":["1m","5m","15m","60m"],"5d":["5m","15m","60m","1d"],"1mo":["5m","15m","60m","1d"],"3mo":["60m","1d"]};
+const defaultIntervals = {"1d":"5m","5d":"15m","1mo":"1d","3mo":"1d"};
+function syncIntervals() {
+  for (const option of intervalSelect.options) option.disabled = !intervalOptions[chartRange].includes(option.value);
+  if (!intervalOptions[chartRange].includes(intervalSelect.value)) intervalSelect.value = defaultIntervals[chartRange];
+}
+syncIntervals();
 let chartType = "line";
 let chartData = null;
 let showSma = false;
@@ -46,7 +56,7 @@ function clearLevels() {
 function renderChart(prices, symbol, currency, movingAverage = []) {
   const interval = chartData?.interval || ({ "1d": "5m", "5d": "15m" }[chartRange] || "1d");
   const intraday = interval !== "1d";
-  const barLabel = interval === "5m" ? "5-minute" : interval === "15m" ? "15-minute" : "daily";
+  const barLabel = ({"1m":"1-minute","5m":"5-minute","15m":"15-minute","60m":"hourly","1d":"daily"})[interval] || interval;
   const axisFormatter = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric",
     ...(intraday ? { hour: "2-digit", minute: "2-digit", hour12: false } : {}) });
   const levels = calculateLevels(prices);
@@ -64,6 +74,17 @@ function renderChart(prices, symbol, currency, movingAverage = []) {
     return;
   }
   const width = 800, height = 320, padX = 62, padY = 32;
+  const dataByDate = new Map((chartData?.indicators || []).map(p => [p.date,p]));
+  const vwap = points.map(p=>dataByDate.get(p.date)?.vwap ?? null);
+  const rsi = points.map(p=>dataByDate.get(p.date)?.rsi ?? null);
+  const macd = points.map(p=>dataByDate.get(p.date)?.macd ?? null);
+  const signal = points.map(p=>dataByDate.get(p.date)?.signal ?? null);
+  const histogram = points.map(p=>dataByDate.get(p.date)?.histogram ?? null);
+  const volumeTop=320, volumeBottom=405;
+  const rsiTop=425, rsiBottom=515;
+  const macdTop=tech.has("rsi")?535:425, macdBottom=macdTop+105;
+  const panelBottom=tech.has("macd")?macdBottom:tech.has("rsi")?rsiBottom:volumeBottom;
+  const totalHeight=panelBottom+26;
   const averagesByDate = new Map(
     movingAverage.filter(point => point && typeof point.date === "string" &&
       Number.isFinite(point.average) && point.average >= 0)
@@ -72,7 +93,7 @@ function renderChart(prices, symbol, currency, movingAverage = []) {
   const smaValues = points.map(point => averagesByDate.get(point.date) ?? null);
   const visibleAverages = showSma ? smaValues.filter(Number.isFinite) : [];
   const values = (candles ? points.flatMap(p => [p.low, p.high]) : points.map(p => p.close))
-    .concat(visibleAverages, visibleLevels);
+    .concat(visibleAverages, visibleLevels, tech.has("vwap") ? vwap.filter(Number.isFinite) : []);
   const low = Math.min(...values), high = Math.max(...values);
   const span = Math.max(high - low, high * 0.01, 0.01);
   const min = Math.max(0, low - span * 0.12), max = high + span * 0.12;
@@ -80,7 +101,9 @@ function renderChart(prices, symbol, currency, movingAverage = []) {
   const y = value => padY + (1 - (value - min) / (max - min)) * (height - 2 * padY);
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "0 0 800 320");
+  svg.setAttribute("viewBox", "0 0 800 " + totalHeight);
+  svg.setAttribute("tabindex","0");
+  svg.setAttribute("aria-describedby","chartReadout");
   svg.setAttribute("role", "img");
   svg.setAttribute("aria-label", symbol + (" " + barLabel + (candles ? " candlestick chart" : " closing price chart")) +
     " from " + points[0].date + " to " + points.at(-1).date);
@@ -161,10 +184,96 @@ function renderChart(prices, symbol, currency, movingAverage = []) {
         fill: color, "font-size": 12 }, name + " " + value.toFixed(2));
     }
   }
+  function trace(series, scale, color, splitSession=false) {
+    let segment=[];
+    function flush() {
+      if(segment.length>1) element("polyline",{points:segment.join(" "),fill:"none",stroke:color,"stroke-width":1.7,"stroke-linejoin":"round"});
+      else if(segment.length===1) {const [cx,cy]=segment[0].split(",");element("circle",{cx,cy,r:2,fill:color});}
+      segment=[];
+    }
+    let previousSession;
+    let fmt;
+    if(splitSession) {
+      try {fmt=new Intl.DateTimeFormat("en-CA",{timeZone:chartData?.timeZone||"UTC",dateStyle:"short"});}
+      catch {fmt=new Intl.DateTimeFormat("en-CA",{timeZone:"UTC",dateStyle:"short"});}
+    }
+    series.forEach((v,i)=>{
+      if(fmt){const session=fmt.format(new Date(points[i].date));if(session!==previousSession)flush();previousSession=session;}
+      if(Number.isFinite(v)) segment.push(x(i)+","+scale(v)); else flush();
+    });
+    flush();
+  }
+  if(tech.has("vwap")) trace(vwap,y,"#c084fc",true);
+  function panel(label,top,bottom) {
+    element("line",{x1:padX,x2:width-padX,y1:top,y2:top,stroke:"#334155"});
+    element("text",{x:padX,y:top+14,fill:"#9aacc3","font-size":12},label);
+    element("line",{x1:padX,x2:width-padX,y1:bottom,y2:bottom,stroke:"#334155"});
+  }
+  const maxVol=Math.max(1,...points.map(p=>Number.isFinite(p.volume)?p.volume:0));
+  const volumeAvailable=points.some(p=>Number.isFinite(p.volume));
+  panel(volumeAvailable?"VOLUME":"VOLUME · unavailable",volumeTop,volumeBottom);
+  const bw=Math.max(.6,Math.min(16,(width-2*padX)/points.length*.65));
+  points.forEach((p,i)=>{
+    if(!Number.isFinite(p.volume))return;
+    const h=p.volume/maxVol*(volumeBottom-volumeTop-20);
+    const color=Number.isFinite(p.open)?(p.close>=p.open?"#4ade80":"#f87171"):"#64748b";
+    element("rect",{x:x(i)-bw/2,y:volumeBottom-h,width:bw,height:h,fill:color,opacity:.65});
+  });
+  if(tech.has("rsi")){
+    panel(rsi.some(Number.isFinite)?"RSI (14)":"RSI (14) · insufficient history",rsiTop,rsiBottom);
+    const ry=v=>rsiBottom-((rsiBottom-rsiTop-20)*v/100);
+    for(const threshold of [30,70]){
+      element("line",{x1:padX,x2:width-padX,y1:ry(threshold),y2:ry(threshold),stroke:"#64748b","stroke-dasharray":"4 4"});
+      element("text",{x:padX-8,y:ry(threshold)+4,"text-anchor":"end",fill:"#9aacc3","font-size":11},threshold);
+    }
+    trace(rsi,ry,"#a78bfa");
+  }
+  if(tech.has("macd")){
+    panel(macd.some(Number.isFinite)?"MACD (12,26,9) · blue MACD / gold signal":"MACD · insufficient history",macdTop,macdBottom);
+    const bound=Math.max(.000001,...[...macd,...signal,...histogram].filter(Number.isFinite).map(Math.abs));
+    const middle=(macdTop+20+macdBottom)/2;
+    const my=v=>middle-v/bound*(macdBottom-macdTop-20)/2;
+    element("line",{x1:padX,x2:width-padX,y1:middle,y2:middle,stroke:"#64748b"});
+    histogram.forEach((v,i)=>{if(Number.isFinite(v))element("rect",{x:x(i)-bw/2,y:Math.min(middle,my(v)),width:bw,height:Math.abs(my(v)-middle),fill:v>=0?"#4ade80":"#f87171",opacity:.55});});
+    trace(macd,my,"#38bdf8");trace(signal,my,"#fbbf24");
+  }
   [...new Set([0, Math.floor((points.length-1)/2), points.length-1])].forEach(i => {
-    element("text", { x: i === 0 ? padX : i === points.length-1 ? width-padX : x(i), y: height-7, "text-anchor": i === 0 ? "start" : i === points.length-1 ? "end" : "middle", fill: "#cbd5e1", "font-size": 12 }, axisFormatter.format(new Date(points[i].date)));
+    element("text", { x: i === 0 ? padX : i === points.length-1 ? width-padX : x(i), y: totalHeight-7, "text-anchor": i === 0 ? "start" : i === points.length-1 ? "end" : "middle", fill: "#cbd5e1", "font-size": 12 }, axisFormatter.format(new Date(points[i].date)));
+  });
+  const cross=element("g",{"visibility":"hidden","pointer-events":"none"});
+  const vertical=element("line",{y1:padY,y2:panelBottom,stroke:"#b7c7dc","stroke-dasharray":"4 4"},undefined,cross);
+  const horizontal=element("line",{x1:padX,x2:width-padX,stroke:"#b7c7dc","stroke-dasharray":"4 4"},undefined,cross);
+  const marker=element("circle",{r:3.5,fill:"#e2e8f0",stroke:"#0a1321"},undefined,cross);
+  let selected=points.length-1;
+  function inspect(i, pointerY) {
+    selected=Math.max(0,Math.min(points.length-1,i));
+    const p=points[selected], xx=x(selected), yy=y(p.close);
+    cross.setAttribute("visibility","visible");
+    vertical.setAttribute("x1",xx);vertical.setAttribute("x2",xx);
+    const lineY=Number.isFinite(pointerY)?Math.max(padY,Math.min(height-padY,pointerY)):yy;
+    horizontal.setAttribute("y1",lineY);horizontal.setAttribute("y2",lineY);
+    marker.setAttribute("cx",xx);marker.setAttribute("cy",yy);
+    const d=dataByDate.get(p.date)||{};
+    const money=v=>Number.isFinite(v)?formatMoney(v,currency):"—";
+    const num=v=>Number.isFinite(v)?v.toFixed(2):"—";
+    readout.textContent=axisFormatter.format(new Date(p.date))+(intraday?" UTC":"")+" | O "+money(p.open)+" H "+money(p.high)+" L "+money(p.low)+" C "+money(p.close)+" | Vol "+(Number.isFinite(p.volume)?p.volume.toLocaleString():"—")+
+      (tech.has("rsi")?" | RSI "+num(d.rsi):"")+(tech.has("macd")?" | MACD "+num(d.macd)+" / "+num(d.signal):"")+(tech.has("vwap")?" | VWAP "+money(d.vwap):"");
+  }
+  svg.addEventListener("pointermove",event=>{
+    const matrix=svg.getScreenCTM();if(!matrix)return;
+    const pt=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());
+    if(pt.x<padX||pt.x>width-padX||pt.y<padY||pt.y>panelBottom){cross.setAttribute("visibility","hidden");return;}
+    inspect(Math.floor((pt.x-padX)/(width-2*padX)*points.length),pt.y);
+  });
+  svg.addEventListener("pointerleave",()=>cross.setAttribute("visibility","hidden"));
+  svg.addEventListener("focus",()=>inspect(selected));
+  svg.addEventListener("blur",()=>cross.setAttribute("visibility","hidden"));
+  svg.addEventListener("keydown",event=>{
+    if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;
+    event.preventDefault();inspect(event.key==="Home"?0:event.key==="End"?points.length-1:selected+(event.key==="ArrowLeft"?-1:1));
   });
   priceChart.replaceChildren(svg);
+  readout.textContent="Hover over the chart or use arrow keys when focused to inspect bars.";
   chartStatus.textContent = symbol + ": " + points.length +
     (" " + barLabel + (candles ? " candlesticks (" : " closing prices (")) + currency + ").";
   const baseFootnote = candles
@@ -175,6 +284,7 @@ function renderChart(prices, symbol, currency, movingAverage = []) {
       ? " Gold line = five-bar simple moving average (SMA)."
       : " Five price bars are needed before an SMA can be displayed.")
     : baseFootnote;
+  if (tech.has("vwap")) chartFootnote.textContent += intraday ? " Purple = session VWAP estimate using bar typical price and volume; missing data may affect it." : " VWAP requires intraday bars.";
   if (intraday) chartFootnote.textContent += " Intraday timestamps are UTC; non-trading gaps are compressed.";
   if (showLevels) chartFootnote.textContent += " Dashed green/red lines = estimated support/resistance; unavailable swings are omitted.";
 }
@@ -185,12 +295,13 @@ async function loadChart(symbol) {
   chartSymbol = symbol;
   chartController = new AbortController();
   chartData = null;
+  readout.textContent = "Waiting for chart data.";
   clearLevels();
   priceChart.replaceChildren();
   chartFootnote.textContent = "Market data may be delayed.";
   chartStatus.textContent = "Loading " + chartRange + " price history for " + symbol + "...";
   try {
-    const response = await fetch("/api/history?symbol=" + encodeURIComponent(symbol) + "&range=" + chartRange, {
+    const response = await fetch("/api/history?symbol=" + encodeURIComponent(symbol) + "&range=" + chartRange + "&interval=" + encodeURIComponent(intervalSelect.value), {
       signal: chartController.signal, headers: { Accept: "application/json" }
     });
     const result = await response.json();
@@ -230,8 +341,18 @@ levelsToggle.addEventListener("click", () => {
   if (chartData) renderChart(chartData.prices, chartData.symbol, chartData.currency, chartData.movingAverage);
 });
 
+intervalSelect.addEventListener("change",()=>{if(chartSymbol)loadChart(chartSymbol);});
+document.querySelectorAll(".tech-toggle").forEach(button=>button.addEventListener("click",()=>{
+  const key=button.dataset.indicator;
+  if(tech.has(key))tech.delete(key);else tech.add(key);
+  button.classList.toggle("active",tech.has(key));
+  button.setAttribute("aria-pressed",String(tech.has(key)));
+  if(chartData)renderChart(chartData.prices,chartData.symbol,chartData.currency,chartData.movingAverage);
+}));
 rangeButtons.forEach(button => button.addEventListener("click", () => {
   chartRange = button.dataset.range;
+  intervalSelect.value=defaultIntervals[chartRange];
+  syncIntervals();
   rangeButtons.forEach(item => {
     const active = item === button;
     item.classList.toggle("active", active);
