@@ -44,6 +44,11 @@ function clearLevels() {
 }
 
 function renderChart(prices, symbol, currency, movingAverage = []) {
+  const interval = chartData?.interval || ({ "1d": "5m", "5d": "15m" }[chartRange] || "1d");
+  const intraday = interval !== "1d";
+  const barLabel = interval === "5m" ? "5-minute" : interval === "15m" ? "15-minute" : "daily";
+  const axisFormatter = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric",
+    ...(intraday ? { hour: "2-digit", minute: "2-digit", hour12: false } : {}) });
   const levels = calculateLevels(prices);
   supportLevel.textContent = formatMoney(levels.support, currency);
   resistanceLevel.textContent = formatMoney(levels.resistance, currency);
@@ -54,7 +59,7 @@ function renderChart(prices, symbol, currency, movingAverage = []) {
   if (points.length < (candles ? 1 : 2)) {
     priceChart.replaceChildren();
     chartStatus.textContent = candles
-      ? "No complete daily open/high/low/close prices are available. Try Line view."
+      ? "No complete open/high/low/close prices are available. Try Line view."
       : "Not enough data to draw the price chart.";
     return;
   }
@@ -77,7 +82,7 @@ function renderChart(prices, symbol, currency, movingAverage = []) {
   const svg = document.createElementNS(ns, "svg");
   svg.setAttribute("viewBox", "0 0 800 320");
   svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", symbol + (candles ? " daily candlestick chart" : " daily closing price chart") +
+  svg.setAttribute("aria-label", symbol + (" " + barLabel + (candles ? " candlestick chart" : " closing price chart")) +
     " from " + points[0].date + " to " + points.at(-1).date);
   function element(tag, attributes, label, parent = svg) {
     const node = document.createElementNS(ns, tag);
@@ -93,7 +98,7 @@ function renderChart(prices, symbol, currency, movingAverage = []) {
     element("text", { x: padX-8, y: yy+4, "text-anchor": "end", fill: "#cbd5e1", "font-size": 12 }, value.toFixed(2));
   }
   if (candles) {
-    const candleWidth = Math.max(3, Math.min(18, ((width - 2 * padX) / points.length) * 0.6));
+    const candleWidth = Math.max(0.8, Math.min(18, ((width - 2 * padX) / points.length) * 0.65));
     points.forEach((p, i) => {
       const center = x(i);
       const color = p.close >= p.open ? "#4ade80" : "#f87171";
@@ -102,12 +107,18 @@ function renderChart(prices, symbol, currency, movingAverage = []) {
         " | High: " + p.high.toFixed(2) + " | Low: " + p.low.toFixed(2) +
         " | Close: " + p.close.toFixed(2) + " " + currency, group);
       element("line", { x1: center, x2: center, y1: y(p.high), y2: y(p.low),
-        stroke: color, "stroke-width": 2 }, undefined, group);
+        stroke: color, "stroke-width": Math.min(1.5, candleWidth) }, undefined, group);
       element("rect", { x: center - candleWidth / 2, y: Math.min(y(p.open), y(p.close)),
         width: candleWidth, height: Math.max(1, Math.abs(y(p.open) - y(p.close))),
         fill: color, rx: 1 }, undefined, group);
     });
   } else {
+    const defs = element("defs", {});
+    const gradient = element("linearGradient", { id: "priceFill", x1: "0", y1: "0", x2: "0", y2: "1" }, undefined, defs);
+    element("stop", { offset: "0%", "stop-color": "#38bdf8", "stop-opacity": ".24" }, undefined, gradient);
+    element("stop", { offset: "100%", "stop-color": "#38bdf8", "stop-opacity": "0" }, undefined, gradient);
+    const area = points.map((p, i) => x(i).toFixed(1) + "," + y(p.close).toFixed(1)).join(" ");
+    element("polygon", { points: x(0) + "," + (height-padY) + " " + area + " " + x(points.length-1) + "," + (height-padY), fill: "url(#priceFill)" });
     element("polyline", {
       points: points.map((p, i) => x(i).toFixed(1) + "," + y(p.close).toFixed(1)).join(" "),
       fill: "none", stroke: "#38bdf8", "stroke-width": 3, "stroke-linejoin": "round",
@@ -151,19 +162,20 @@ function renderChart(prices, symbol, currency, movingAverage = []) {
     }
   }
   [...new Set([0, Math.floor((points.length-1)/2), points.length-1])].forEach(i => {
-    element("text", { x: x(i), y: height-7, "text-anchor": "middle", fill: "#cbd5e1", "font-size": 13 }, points[i].date);
+    element("text", { x: i === 0 ? padX : i === points.length-1 ? width-padX : x(i), y: height-7, "text-anchor": i === 0 ? "start" : i === points.length-1 ? "end" : "middle", fill: "#cbd5e1", "font-size": 12 }, axisFormatter.format(new Date(points[i].date)));
   });
   priceChart.replaceChildren(svg);
   chartStatus.textContent = symbol + ": " + points.length +
-    (candles ? " daily candlesticks (" : " daily closing prices (") + currency + ").";
+    (" " + barLabel + (candles ? " candlesticks (" : " closing prices (")) + currency + ").";
   const baseFootnote = candles
     ? "Green = close at or above open; red = close below open. Hover over a candle for OHLC data. Prices may be delayed."
-    : "Daily closing prices; market data may be delayed.";
+    : barLabel + " closing prices; market data may be delayed.";
   chartFootnote.textContent = showSma
     ? baseFootnote + (visibleAverages.length
-      ? " Gold line = five-trading-session simple moving average (SMA)."
-      : " Five trading sessions of history are needed before an SMA can be displayed.")
+      ? " Gold line = five-bar simple moving average (SMA)."
+      : " Five price bars are needed before an SMA can be displayed.")
     : baseFootnote;
+  if (intraday) chartFootnote.textContent += " Intraday timestamps are UTC; non-trading gaps are compressed.";
   if (showLevels) chartFootnote.textContent += " Dashed green/red lines = estimated support/resistance; unavailable swings are omitted.";
 }
 
@@ -175,6 +187,7 @@ async function loadChart(symbol) {
   chartData = null;
   clearLevels();
   priceChart.replaceChildren();
+  chartFootnote.textContent = "Market data may be delayed.";
   chartStatus.textContent = "Loading " + chartRange + " price history for " + symbol + "...";
   try {
     const response = await fetch("/api/history?symbol=" + encodeURIComponent(symbol) + "&range=" + chartRange, {
@@ -205,7 +218,7 @@ smaToggle.addEventListener("click", () => {
   showSma = !showSma;
   smaToggle.classList.toggle("active", showSma);
   smaToggle.setAttribute("aria-pressed", String(showSma));
-  smaToggle.textContent = showSma ? "Hide 5-day average" : "Show 5-day average";
+  smaToggle.textContent = showSma ? "Hide 5-bar average" : "Show 5-bar average";
   if (chartData) renderChart(chartData.prices, chartData.symbol, chartData.currency, chartData.movingAverage);
 });
 
