@@ -262,3 +262,48 @@ footer {
 .news-list a { color: #38bdf8; font-weight: 600; overflow-wrap: anywhere; }
 .news-list a:hover, .news-list a:focus-visible { text-decoration: underline; }
 .news-list p { font-size: .85rem; margin: .4rem 0 0; }
+
+
+/* Final dashboard: responsive chart-first workspace */
+:root { color-scheme: dark; --surface:#111b2b; --edge:#26364b; --muted:#9aacc3; --accent:#38bdf8; }
+body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; background: radial-gradient(ellipse at 12% 0%, #142b43 0, #0a1220 46%); color:#edf4ff; line-height:1.5; }
+header { text-align:left; padding:28px max(5vw, calc((100% - 1360px)/2)); background:#0c1624; border-bottom:1px solid var(--edge); }
+.brand-kicker { color:#7dd3fc; font-size:11px; font-weight:700; letter-spacing:.16em; }
+header h1 { font-size:clamp(24px,3vw,34px); letter-spacing:-.045em; margin:4px 0; }
+header p { font-size:14px; }
+main { width:92%; max-width:1360px; display:grid; grid-template-columns:minmax(0,2.35fr) minmax(0,1fr); grid-template-areas:"search search" "chart quote" "chart levels" "news news"; gap:18px; align-items:start; margin:24px auto; }
+section { min-width:0; background:var(--surface); border:1px solid var(--edge); box-shadow:0 10px 25px #0002; padding:22px; border-radius:16px; margin:0; }
+section h2 { font-size:17px; font-weight:650; letter-spacing:-.025em; margin:0 0 16px; }
+.search-section { grid-area:search; }
+.stock-info { grid-area:quote; }
+.chart-section { grid-area:chart; align-self:stretch; }
+.levels-section { grid-area:levels; }
+.news-section { grid-area:news; }
+.search-box { max-width:760px; }
+#stockInput { background:#0b1422; border-color:#35465e; border-radius:10px; }
+#searchButton { background:#2563eb; font-weight:650; border-radius:10px; }
+.stock-card { background:#0b1422; border:1px solid var(--edge); padding:16px; }
+.stock-card h3 { color:#7dd3fc; font-size:22px; margin-bottom:2px; }
+.stock-card p { font-size:13px; }
+.stock-card #stockName { color:var(--muted); margin:0 0 18px; }
+#stockPrice { display:block; color:#f8fafc; font-size:clamp(24px,3vw,34px); font-weight:700; letter-spacing:-.04em; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+#stockChange, #stockVolume { display:block; font-weight:650; font-size:16px; font-variant-numeric:tabular-nums; }
+.chart-controls { gap:6px; margin-bottom:10px; }
+.range-button,.chart-type-button,.indicator-button { font:inherit; font-size:12px; font-weight:650; background:#0b1422; border:1px solid var(--edge); padding:8px 12px; color:#b8c9df; border-radius:8px; }
+.range-button.active,.chart-type-button.active,.indicator-button.active { background:#123754; color:#a5e6ff; border-color:#2c7198; }
+.range-button:hover,.chart-type-button:hover,.indicator-button:hover { background:#19354e; border-color:#4c91b6; }
+#chartStatus { color:var(--muted); font-size:13px; margin-top:16px; }
+.price-chart { background:#0a1321; border-color:var(--edge); min-height:clamp(250px,32vw,440px); overflow:hidden; }
+.price-chart svg { width:100%; display:block; }
+.chart-footnote { color:var(--muted); line-height:1.6; }
+.levels-section > p { font-size:12px; color:var(--muted); margin-bottom:12px; }
+.levels { gap:8px; }
+.levels div { background:#0b1422; border:1px solid var(--edge); padding:12px; }
+.levels h3 { color:var(--muted); font-size:12px; }
+#supportLevel,#resistanceLevel { font-size:clamp(14px,1.8vw,21px); overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+#resistanceLevel { color:#f87171; }
+#newsContainer { background:#0b1422; border:1px solid var(--edge); }
+.news-list li { border-bottom-color:var(--edge); }
+footer { color:var(--muted); font-size:12px; }
+@media(max-width:960px) { main { grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-areas:"search search" "quote levels" "chart chart" "news news"; } }
+@media(max-width:600px) { main { grid-template-columns:minmax(0,1fr); grid-template-areas:"search" "quote" "chart" "levels" "news"; gap:12px; } section { padding:16px; } .levels { grid-template-columns:1fr 1fr; } .price-chart { min-height:180px; } }
