@@ -89,10 +89,21 @@
       <h2>Price Chart</h2>
 
       <div class="chart-controls" aria-label="Chart time range">
-        <button type="button" class="range-button" data-range="1d" aria-pressed="false" title="5-minute bars">1D</button>
-        <button type="button" class="range-button" data-range="5d" aria-pressed="false" title="15-minute bars">5D</button>
-        <button type="button" class="range-button active" data-range="1mo" aria-pressed="true" title="Daily bars">1M</button>
-        <button type="button" class="range-button" data-range="3mo" aria-pressed="false" title="Daily bars">3M</button>
+        <button type="button" class="range-button" data-range="1d" aria-pressed="false">1D</button>
+        <button type="button" class="range-button" data-range="5d" aria-pressed="false">5D</button>
+        <button type="button" class="range-button active" data-range="1mo" aria-pressed="true">1M</button>
+        <button type="button" class="range-button" data-range="3mo" aria-pressed="false">3M</button>
+      </div>
+      <div class="chart-controls interval-controls" aria-label="Candle interval">
+        <label for="chartInterval">Candle interval</label>
+        <select id="chartInterval">
+          <option value="1m">1 minute</option>
+          <option value="5m">5 minutes</option>
+          <option value="15m">15 minutes</option>
+          <option value="60m">1 hour</option>
+          <option value="1d" selected>1 day</option>
+        </select>
+        <span id="intervalHint">Some intervals require shorter ranges.</span>
       </div>
       <div class="chart-controls" aria-label="Chart display type">
         <button type="button" class="chart-type-button active" data-chart-type="line" aria-pressed="true">Line</button>
@@ -102,8 +113,12 @@
         <button type="button" id="smaToggle" class="indicator-button" aria-pressed="false">Show 5-bar average</button>
         <span class="chart-legend"><span class="legend-swatch"></span>5-bar SMA</span>
         <button type="button" id="levelsToggle" class="indicator-button active" aria-pressed="true">Hide support/resistance</button>
+        <button type="button" class="indicator-button tech-toggle" data-indicator="rsi" aria-pressed="false">RSI (14)</button>
+        <button type="button" class="indicator-button tech-toggle" data-indicator="macd" aria-pressed="false">MACD (12,26,9)</button>
+        <button type="button" class="indicator-button tech-toggle" data-indicator="vwap" aria-pressed="false">VWAP</button>
       </div>
       <p id="chartStatus" role="status">Search for a stock to display historical prices.</p>
+      <p id="chartReadout" class="chart-readout">Hover over the chart or use arrow keys when focused to inspect bars.</p>
       <div id="priceChart" class="price-chart" role="img" aria-label="No stock chart loaded yet"></div>
       <p id="chartFootnote" class="chart-footnote">Select a range to view historical prices. Market data may be delayed.</p>
 
