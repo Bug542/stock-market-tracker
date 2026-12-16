@@ -63,18 +63,26 @@ async function fetchQuote(symbol, { fetchImpl = globalThis.fetch, timeoutMs = 80
 
 
 const historyRanges = Object.freeze({ "1d": "5m", "5d": "15m", "1mo": "1d", "3mo": "1d" });
+const allowedIntervals = Object.freeze({
+  "1d": ["1m", "5m", "15m", "60m"],
+  "5d": ["5m", "15m", "60m", "1d"],
+  "1mo": ["5m", "15m", "60m", "1d"],
+  "3mo": ["60m", "1d"]
+});
+function validHistorySelection(range, interval) {
+  return Object.hasOwn(allowedIntervals, range) && allowedIntervals[range].includes(interval);
+}
 
 /**
  * Fetch intraday or daily historical closing prices for the prototype chart.
  * Missing observations and non-trading days are omitted.
  */
-async function fetchHistory(symbol, { fetchImpl = globalThis.fetch, timeoutMs = 8000, range = "1mo" } = {}) {
-  if (!Object.hasOwn(historyRanges, range)) {
-    throw new QuoteError(400, "Choose a valid chart range.");
+async function fetchHistory(symbol, { fetchImpl = globalThis.fetch, timeoutMs = 8000, range = "1mo", interval = historyRanges[range] } = {}) {
+  if (!validHistorySelection(range, interval)) {
+    throw new QuoteError(400, "Choose a supported chart range and candle interval.");
   }
   const signal = AbortSignal.timeout(timeoutMs);
   const url = new URL("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(symbol));
-  const interval = historyRanges[range];
   url.searchParams.set("interval", interval);
   url.searchParams.set("range", range);
 
@@ -106,6 +114,8 @@ async function fetchHistory(symbol, { fetchImpl = globalThis.fetch, timeoutMs = 
       const date = new Date(timestamps[i] * 1000);
       if (!Number.isFinite(date.getTime())) continue;
       const point = { close: closes[i] };
+      const volume = daily?.volume?.[i];
+      if (finiteNumber(volume) && volume >= 0) point.volume = volume;
       // A candle is meaningful only when the four prices are finite and consistent.
       const open = opens?.[i], high = highs?.[i], low = lows?.[i];
       if ([open, high, low].every(finiteNumber) && open >= 0 && low >= 0 &&
@@ -124,6 +134,7 @@ async function fetchHistory(symbol, { fetchImpl = globalThis.fetch, timeoutMs = 
       symbol: symbol.toUpperCase(),
       range,
       interval,
+      timeZone: nonemptyText(result?.meta?.exchangeTimezoneName) || "UTC",
       currency: nonemptyText(result?.meta?.currency) || "USD",
       prices,
     };
@@ -136,4 +147,4 @@ async function fetchHistory(symbol, { fetchImpl = globalThis.fetch, timeoutMs = 
   }
 }
 
-module.exports = { fetchQuote, fetchHistory, QuoteError, historyRanges };
+module.exports = { fetchQuote, fetchHistory, QuoteError, historyRanges, validHistorySelection };
