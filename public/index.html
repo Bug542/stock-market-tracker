@@ -12,6 +12,7 @@
 <body>
 
   <header>
+    <span class="brand-kicker">MARKET INTELLIGENCE / DASHBOARD</span>
     <h1>Stock Market Tracker</h1>
     <p>Track stocks, analyze price levels, and follow market news.</p>
   </header>
@@ -88,21 +89,23 @@
       <h2>Price Chart</h2>
 
       <div class="chart-controls" aria-label="Chart time range">
-        <button type="button" class="range-button active" data-range="1mo" aria-pressed="true">1 month</button>
-        <button type="button" class="range-button" data-range="3mo" aria-pressed="false">3 months</button>
+        <button type="button" class="range-button" data-range="1d" aria-pressed="false" title="5-minute bars">1D</button>
+        <button type="button" class="range-button" data-range="5d" aria-pressed="false" title="15-minute bars">5D</button>
+        <button type="button" class="range-button active" data-range="1mo" aria-pressed="true" title="Daily bars">1M</button>
+        <button type="button" class="range-button" data-range="3mo" aria-pressed="false" title="Daily bars">3M</button>
       </div>
       <div class="chart-controls" aria-label="Chart display type">
         <button type="button" class="chart-type-button active" data-chart-type="line" aria-pressed="true">Line</button>
         <button type="button" class="chart-type-button" data-chart-type="candles" aria-pressed="false">Candlesticks</button>
       </div>
       <div class="chart-controls" aria-label="Chart indicators">
-        <button type="button" id="smaToggle" class="indicator-button" aria-pressed="false">Show 5-day average</button>
-        <span class="chart-legend"><span class="legend-swatch"></span>5-day SMA</span>
+        <button type="button" id="smaToggle" class="indicator-button" aria-pressed="false">Show 5-bar average</button>
+        <span class="chart-legend"><span class="legend-swatch"></span>5-bar SMA</span>
         <button type="button" id="levelsToggle" class="indicator-button active" aria-pressed="true">Hide support/resistance</button>
       </div>
       <p id="chartStatus" role="status">Search for a stock to display historical prices.</p>
       <div id="priceChart" class="price-chart" role="img" aria-label="No stock chart loaded yet"></div>
-      <p id="chartFootnote" class="chart-footnote">Daily closing prices; market data may be delayed.</p>
+      <p id="chartFootnote" class="chart-footnote">Select a range to view historical prices. Market data may be delayed.</p>
 
     </section>
 
@@ -110,7 +113,7 @@
     <section class="levels-section">
 
       <h2>Support & Resistance</h2>
-      <p>Estimated from confirmed swings in the selected history; levels may be unavailable.</p>
+      <p>Estimated from confirmed price swings in the selected chart range; levels may be unavailable.</p>
 
       <div class="levels">
 
