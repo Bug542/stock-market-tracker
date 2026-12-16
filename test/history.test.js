@@ -109,3 +109,39 @@ test("history API reports no SMA with fewer than five trading prices", async () 
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+
+test("intraday history retains separate bars within the same UTC date", async () => {
+  for (const [range, interval] of [["1d","5m"],["5d","15m"]]) {
+    const payload = {chart:{result:[{meta:{currency:"USD"},
+      timestamp:[1728000000,1728000900,1728000900,1728001800],
+      indicators:{quote:[{open:[10,11,11,13],high:[12,13,14,14],low:[9,10,10,12],close:[11,12,13,null]}]}
+    }]}};
+    const history = await fetchHistory("GME", {range, fetchImpl: async url => {
+      assert.equal(url.searchParams.get("range"), range);
+      assert.equal(url.searchParams.get("interval"), interval);
+      return {ok:true,status:200,json:async()=>payload};
+    }});
+    assert.equal(history.interval, interval);
+    assert.equal(history.prices.length, 2);
+    assert.equal(history.prices[0].date.slice(0,10), history.prices[1].date.slice(0,10));
+    assert.ok(history.prices[0].date < history.prices[1].date);
+    assert.equal(history.prices[1].close, 13);
+    assert.equal(history.prices[1].high, 14);
+  }
+});
+
+test("history endpoint accepts short ranges", async () => {
+  const app = createApp({getHistory: async (symbol,{range}) => ({symbol,range,prices:[
+    {date:"2026-11-10T14:30:00.000Z",close:10},
+    {date:"2026-11-10T14:45:00.000Z",close:11}
+  ]})});
+  const server = app.listen(0);
+  try {
+    for (const range of ["1d","5d"]) {
+      const response = await fetch("http://127.0.0.1:"+server.address().port+"/api/history?symbol=GME&range="+range);
+      assert.equal(response.status,200);
+      assert.equal((await response.json()).range,range);
+    }
+  } finally { await new Promise(resolve=>server.close(resolve)); }
+});
