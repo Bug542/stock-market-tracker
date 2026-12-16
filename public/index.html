@@ -4,39 +4,47 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-  <title>Stock Market Tracker</title>
+  <title>Market Tracker Pro</title>
 
   <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
 
-  <header>
-    <span class="brand-kicker">MARKET INTELLIGENCE / DASHBOARD</span>
-    <h1>Stock Market Tracker</h1>
-    <p>Track stocks, analyze price levels, and follow market news.</p>
+  <header class="topbar">
+    <a class="brand" href="#overview" aria-label="Market Tracker Pro overview">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18l6-6 4 4 8-10M15 6h6v6"/></svg></span>
+      <span><strong>Market Tracker<span class="pro-label"> PRO</span></strong><small>MARKET INTELLIGENCE</small></span>
+    </a>
+    <nav aria-label="Primary navigation" class="topnav">
+      <a href="#overview">Overview</a><a href="#charts">Charts</a><a href="#watchlist">Watchlist</a><a href="#marketNews">News</a>
+    </nav>
+    <div class="top-actions">
+      <button id="refreshDashboard" class="icon-button" type="button" title="Refresh overview and watchlist" aria-label="Refresh overview and watchlist">↻</button>
+      <button id="settingsButton" class="icon-button" type="button" title="Display settings" aria-label="Display settings">⚙</button>
+    </div>
   </header>
 
-  <main>
+  <main id="workspace">
 
-    <section class="search-section">
-      <h2>Search Stocks</h2>
+    <section class="search-section" aria-label="Search stocks">
 
       <form id="stockSearchForm" novalidate>
-        <label for="stockInput">Ticker symbol</label>
-        <p id="stockInputHint" class="search-hint">Try GME, AAPL, or NVDA.</p>
-        <div class="search-box">
+        <label class="sr-only" for="stockInput">Ticker symbol</label>
+        <p id="stockInputHint" class="sr-only">Try GME, AAPL, or NVDA.</p>
+        <div class="search-box"><svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
           <input
             type="text"
             id="stockInput"
             name="symbol"
-            placeholder="Enter ticker symbol"
+            placeholder="Search stocks, ETFs, symbols..."
             autocomplete="off"
             autocapitalize="characters"
             spellcheck="false"
             aria-describedby="stockInputHint searchError"
           >
 
+          <kbd class="search-shortcut">Ctrl K</kbd>
           <button id="searchButton" type="submit">
             Search
           </button>
@@ -47,14 +55,16 @@
     </section>
 
 
-    <section class="stock-info">
-
-      <h2>Stock Information</h2>
-
+    <section class="market-section" id="overview" aria-label="Market overview">
+      <div class="section-heading"><h2>Market overview</h2><span class="eyebrow">LATEST AVAILABLE · MAY BE DELAYED</span></div>
+      <div id="marketCards" class="market-cards" aria-busy="true"></div>
+    </section>
+    <section class="chart-section" id="charts" aria-labelledby="chartHeading">
+      <div class="section-heading"><h2 id="chartHeading">Price chart</h2><button id="fullscreenChart" type="button" class="icon-button" aria-label="Expand chart" title="Expand chart">⛶</button></div>
       <div id="stockCard" class="stock-card">
 
-        <h3 id="stockSymbol">---</h3>
-        <p id="stockName">Search for a ticker to view its latest quote.</p>
+        <div class="quote-identity"><div class="symbol-mark" id="symbolMark" aria-hidden="true">—</div><div><h3 id="stockSymbol">---</h3><p id="stockName">Search for a ticker to view its latest quote.</p></div><button id="saveSymbol" class="icon-button" type="button" disabled aria-pressed="false" aria-label="Add selected stock to watchlist" title="Add selected stock to watchlist">☆</button></div>
+        <div class="quote-metrics">
 
         <p>
           Price:
@@ -71,6 +81,7 @@
           <span id="stockVolume">---</span>
         </p>
 
+        </div>
         <p id="stockExchange" class="quote-meta" hidden></p>
         <p id="stockMetadata" class="quote-meta" hidden>
           <span id="stockSource"></span>
@@ -80,13 +91,7 @@
         </p>
 
       </div>
-
-    </section>
-
-
-    <section class="chart-section">
-
-      <h2>Price Chart</h2>
+      <div class="chart-toolbar">
 
       <div class="chart-controls" aria-label="Chart time range">
         <button type="button" class="range-button" data-range="1d" aria-pressed="false">1D</button>
@@ -103,13 +108,14 @@
           <option value="60m">1 hour</option>
           <option value="1d" selected>1 day</option>
         </select>
-        <span id="intervalHint">Some intervals require shorter ranges.</span>
+        <span id="intervalHint" class="sr-only">Some intervals require shorter ranges.</span>
       </div>
       <div class="chart-controls" aria-label="Chart display type">
         <button type="button" class="chart-type-button active" data-chart-type="line" aria-pressed="true">Line</button>
         <button type="button" class="chart-type-button" data-chart-type="candles" aria-pressed="false">Candlesticks</button>
       </div>
-      <div class="chart-controls" aria-label="Chart indicators">
+      </div>
+      <div class="chart-controls indicator-toolbar" aria-label="Chart indicators">
         <button type="button" id="smaToggle" class="indicator-button" aria-pressed="false">Show 5-bar average</button>
         <span class="chart-legend"><span class="legend-swatch"></span>5-bar SMA</span>
         <button type="button" id="levelsToggle" class="indicator-button active" aria-pressed="true">Hide support/resistance</button>
@@ -125,7 +131,7 @@
     </section>
 
 
-    <section class="levels-section">
+    <section class="levels-section" id="levels">
 
       <h2>Support & Resistance</h2>
       <p>Estimated from confirmed price swings in the selected chart range; levels may be unavailable.</p>
@@ -147,7 +153,11 @@
     </section>
 
 
-    <section class="news-section">
+    <aside class="watchlist-section" id="watchlist" aria-labelledby="watchlistHeading">
+      <div class="section-heading"><h2 id="watchlistHeading">Watchlist</h2><button type="button" id="collapseWatchlist" class="icon-button" aria-expanded="true" aria-controls="watchlistBody" title="Collapse watchlist" aria-label="Collapse watchlist">−</button></div>
+      <div id="watchlistBody"><form id="watchlistForm" class="watchlist-form"><label class="sr-only" for="watchlistInput">Add ticker</label><input id="watchlistInput" placeholder="Add symbol" maxlength="20" autocomplete="off"><button type="submit" class="icon-button" aria-label="Add symbol">+</button></form><p id="watchlistStatus" role="status"></p><div id="watchlistRows"></div><p class="watchlist-note">Saved on this device · quotes may be delayed</p></div>
+    </aside>
+    <section class="news-section" id="marketNews">
 
       <h2>Market News</h2>
 
@@ -161,12 +171,19 @@
 
 
   <footer>
-    <p>Stock Market Tracker | Senior Project</p>
+    <p>Market Tracker Pro <span>·</span> Senior Project <span>·</span> Market data may be delayed.</p>
   </footer>
 
 
+  <dialog id="settingsDialog" aria-labelledby="settingsTitle">
+    <div class="section-heading"><h2 id="settingsTitle">Display settings</h2><button class="icon-button" type="button" id="closeSettings" aria-label="Close settings">×</button></div>
+    <label class="setting-row"><span>Show market overview</span><input type="checkbox" id="showOverview" checked></label>
+    <label class="setting-row"><span>Show watchlist</span><input type="checkbox" id="showWatchlist" checked></label>
+    <p class="watchlist-note">Preferences are saved on this device.</p>
+  </dialog>
   <script src="levels.js"></script>
   <script src="script.js"></script>
+  <script src="dashboard.js"></script>
 
 </body>
 </html>
