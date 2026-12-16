@@ -307,3 +307,11 @@ section h2 { font-size:17px; font-weight:650; letter-spacing:-.025em; margin:0 0
 footer { color:var(--muted); font-size:12px; }
 @media(max-width:960px) { main { grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-areas:"search search" "quote levels" "chart chart" "news news"; } }
 @media(max-width:600px) { main { grid-template-columns:minmax(0,1fr); grid-template-areas:"search" "quote" "chart" "levels" "news"; gap:12px; } section { padding:16px; } .levels { grid-template-columns:1fr 1fr; } .price-chart { min-height:180px; } }
+
+.interval-controls { align-items:center; }
+.interval-controls label { font-size:12px; color:#b8c9df; font-weight:650; }
+#chartInterval { background:#0b1422; color:#e2e8f0; border:1px solid #35465e; border-radius:8px; padding:8px 12px; font:inherit; font-size:12px; }
+#intervalHint { color:var(--muted); font-size:11px; }
+.chart-readout { color:#b8c9df; background:#0b1422; padding:9px 12px; border:1px solid var(--edge); border-radius:8px; font-size:12px; font-variant-numeric:tabular-nums; margin-bottom:8px; min-height:40px; overflow-wrap:anywhere; }
+.price-chart svg { cursor:crosshair; }
+.price-chart svg:focus-visible, #chartInterval:focus-visible { outline:2px solid #7dd3fc; outline-offset:-3px; }
