@@ -62,17 +62,20 @@ async function fetchQuote(symbol, { fetchImpl = globalThis.fetch, timeoutMs = 80
 }
 
 
+const historyRanges = Object.freeze({ "1d": "5m", "5d": "15m", "1mo": "1d", "3mo": "1d" });
+
 /**
- * Fetch daily historical closing prices for the prototype chart.
+ * Fetch intraday or daily historical closing prices for the prototype chart.
  * Missing observations and non-trading days are omitted.
  */
 async function fetchHistory(symbol, { fetchImpl = globalThis.fetch, timeoutMs = 8000, range = "1mo" } = {}) {
-  if (!["1mo", "3mo"].includes(range)) {
+  if (!Object.hasOwn(historyRanges, range)) {
     throw new QuoteError(400, "Choose a valid chart range.");
   }
   const signal = AbortSignal.timeout(timeoutMs);
   const url = new URL("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(symbol));
-  url.searchParams.set("interval", "1d");
+  const interval = historyRanges[range];
+  url.searchParams.set("interval", interval);
   url.searchParams.set("range", range);
 
   try {
@@ -109,7 +112,8 @@ async function fetchHistory(symbol, { fetchImpl = globalThis.fetch, timeoutMs = 
           high >= Math.max(open, point.close) && low <= Math.min(open, point.close)) {
         Object.assign(point, { open, high, low });
       }
-      byDate.set(date.toISOString().slice(0, 10), point);
+      const key = interval === "1d" ? date.toISOString().slice(0, 10) : date.toISOString();
+      byDate.set(key, point);
     }
     const prices = [...byDate].sort(([a], [b]) => a.localeCompare(b))
       .map(([date, point]) => ({ date, ...point }));
@@ -119,6 +123,7 @@ async function fetchHistory(symbol, { fetchImpl = globalThis.fetch, timeoutMs = 
     return {
       symbol: symbol.toUpperCase(),
       range,
+      interval,
       currency: nonemptyText(result?.meta?.currency) || "USD",
       prices,
     };
@@ -131,4 +136,4 @@ async function fetchHistory(symbol, { fetchImpl = globalThis.fetch, timeoutMs = 
   }
 }
 
-module.exports = { fetchQuote, fetchHistory, QuoteError };
+module.exports = { fetchQuote, fetchHistory, QuoteError, historyRanges };
